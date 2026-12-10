@@ -333,15 +333,15 @@ export function renderDayHoursHtml(): string {
     if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
   }
 
-  app.ontoolinput = (params) => {
+  app.addEventListener("toolinput", (params) => {
     const date = params?.arguments?.Date || params?.arguments?.date;
     if (date) { currentDate = date; $("title").textContent = fmtDate(date); setStatus("Loading…"); }
-  };
-  app.ontoolresult = (result) => {
+  });
+  app.addEventListener("toolresult", (result) => {
     if (result?.structuredContent?.registrations) render(result.structuredContent);
     else load(currentDate);
-  };
-  app.onhostcontextchanged = applyContext;
+  });
+  app.addEventListener("hostcontextchanged", applyContext);
 
   // --- Add registration ---
   let selectedTask, searchTimer, searchSeq = 0;
