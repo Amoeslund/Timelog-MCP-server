@@ -74,8 +74,10 @@ export function renderDayHoursHtml(): string {
   .hours input:hover, .hours input:focus { border-color: var(--color-border-primary, rgba(127,127,127,.4)); outline: none; }
   .hours input.saving { opacity: .5; }
   .hours input.failed { border-color: var(--color-text-danger, #c0392b); }
-  .hours { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .hours { min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
   .add-toggle { margin-top: 10px; width: 100%; padding: 6px; }
+  .add-toggle:disabled { cursor: default; opacity: .6; }
+  #status.locked { color: var(--color-text-secondary, GrayText); }
   form.add { display: none; margin-top: 10px; gap: 8px; flex-direction: column; }
   form.add.open { display: flex; }
   form.add .row { display: flex; gap: 8px; }
@@ -163,6 +165,21 @@ export function renderDayHoursHtml(): string {
     return t.toISOString().slice(0, 10);
   };
 
+  // Closed (submitted/approved) weeks are read-only: no inline edits, deletes or adds.
+  let weekLocked = false;
+  function setLocked(locked, status) {
+    weekLocked = locked;
+    const toggle = $("add-toggle");
+    toggle.disabled = locked;
+    toggle.textContent = locked ? "\u{1F512} Week is closed" : "+ Add registration";
+    if (locked && form.classList.contains("open")) toggleForm(false);
+    if (locked) {
+      // Timelog's "Closed" week status means submitted, awaiting approval.
+      setStatus("\u{1F512} " + (status === "Approved" ? "Approved" : "Submitted"));
+      $("status").classList.add("locked");
+    } else setStatus("");
+  }
+
   function setStatus(text, isError) {
     $("status").textContent = text || "";
     $("status").title = text || "";
@@ -171,6 +188,7 @@ export function renderDayHoursHtml(): string {
 
   function render(o) {
     if (!o || !o.date || !Array.isArray(o.registrations)) return;
+    const locked = !!o.locked;
     currentDate = o.date;
     $("title").textContent = fmtDate(o.date);
     $("total").innerHTML = "";
@@ -193,11 +211,11 @@ export function renderDayHoursHtml(): string {
       main.append(m);
       const hours = document.createElement("div");
       hours.className = "hours";
-      if (r.id !== undefined && r.taskId !== undefined) hours.append(hoursInput(r), "h");
+      if (!locked && r.id != null && r.taskId != null) hours.append(hoursInput(r), "h");
       else hours.textContent = fmtHours(r.hours || 0);
       li.append(main, hours);
-      if (deleteId(r) !== undefined) li.append(deleteButton(r));
-      else if (o.registrations.some((x) => deleteId(x) !== undefined)) {
+      if (!locked && deleteId(r) !== undefined) li.append(deleteButton(r));
+      else if (!locked && o.registrations.some((x) => deleteId(x) !== undefined)) {
         const slot = document.createElement("span");
         slot.className = "del-slot";
         li.append(slot);
@@ -212,7 +230,7 @@ export function renderDayHoursHtml(): string {
     }
     list.classList.remove("loading");
     holdHeight(list);
-    setStatus("");
+    setLocked(locked, o.weekStatus);
   }
 
   // Never let the list shrink while the widget is open: switching days or
@@ -413,7 +431,7 @@ export function renderDayHoursHtml(): string {
   $("task-search").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); $("results").firstElementChild?.click(); }
   });
-  $("add-toggle").onclick = () => toggleForm(true);
+  $("add-toggle").onclick = () => { if (!weekLocked) toggleForm(true); };
   $("add-cancel").onclick = () => toggleForm(false);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

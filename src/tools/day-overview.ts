@@ -7,7 +7,8 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
-import { getAllPages } from "../paging.js";
+import { getAllPages, rawItems } from "../paging.js";
+import { combineLock, fetchWeeklyLock } from "../week-lock.js";
 import { renderDayHoursHtml } from "../ui/day-hours.js";
 
 export const DAY_HOURS_URI = "ui://timelog/day-hours.html";
@@ -31,6 +32,10 @@ export interface DayOverview {
   date: string;
   totalHours: number;
   registrations: DayRegistration[];
+  /** True when the day's week is submitted/approved: the widget then disables editing. */
+  locked?: boolean;
+  /** Timesheet status text for the week, when known. */
+  weekStatus?: string;
   [key: string]: unknown;
 }
 
@@ -114,8 +119,12 @@ export function toTaskOptions(data: unknown): { tasks: TaskOption[]; [key: strin
 }
 
 export async function fetchDayOverview(client: TimelogClient, date: string): Promise<DayOverview> {
-  const data = await getAllPages(client, "/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
-  return toDayOverview(date, data);
+  const [data, weekly] = await Promise.all([
+    getAllPages(client, "/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date }),
+    fetchWeeklyLock(client, date),
+  ]);
+  const lock = combineLock(weekly, rawItems(data));
+  return { ...toDayOverview(date, data), locked: lock.locked, ...(lock.status && { weekStatus: lock.status }) };
 }
 
 /** Best-effort day overview for attaching to a write result; never fails the write. */

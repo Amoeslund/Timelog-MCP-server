@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { assertWeekOpen } from "../week-lock.js";
 import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
 
 interface UserMeResponse {
@@ -25,6 +26,7 @@ export function registerCreateTimeRegistration(server: McpServer, client: Timelo
       }),
     },
     async ({ TaskID, Date: date, Hours, Comment, JiraId, Billable }) => {
+      await assertWeekOpen(client, date);
       const me = await client.get<UserMeResponse>("/v1/user/me");
       const billable = Billable !== false;
       const body: Record<string, unknown> = {

@@ -26,11 +26,12 @@ function itemKey(item: unknown): string {
 }
 
 /**
- * GETs every page of a list endpoint. Timelog list endpoints page their
- * results (reportedly 10 items by default), so a busy day can be cut short.
- * Requests large pages and keeps going until a page adds nothing new; if the
- * API ignores the paging parameters, the repeated first page stops the loop.
- * Returns the first page's response with the item list replaced by all items.
+ * GETs every page of a paged list endpoint. Paged Timelog endpoints take
+ * `$page` / `$pagesize` (default page size 10) and report `PageNumber` /
+ * `TotalPage` as strings in `Properties` (https://docs.timelog.com/rest/conventions/pagination).
+ * Stops on the last page, on an empty page (`Entities` omitted), or when a page
+ * adds nothing new. Returns the first page's response with the item list
+ * replaced by all items.
  */
 export async function getAllPages(
   client: TimelogClient,
@@ -41,7 +42,7 @@ export async function getAllPages(
   const seen = new Set<string>();
   const all: unknown[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const data = await client.get(path, { ...params, pageNumber: String(page), pageSize: String(PAGE_SIZE) });
+    const data = await client.get(path, { ...params, $page: String(page), $pagesize: String(PAGE_SIZE) });
     if (page === 1) first = data;
     let added = 0;
     for (const item of rawItems(data)) {
@@ -52,6 +53,10 @@ export async function getAllPages(
       added++;
     }
     if (added === 0) break;
+    const paging = (data as { Properties?: { PageNumber?: unknown; TotalPage?: unknown } })?.Properties;
+    const pageNumber = parseInt(String(paging?.PageNumber ?? ""), 10);
+    const totalPage = parseInt(String(paging?.TotalPage ?? ""), 10);
+    if (Number.isFinite(pageNumber) && Number.isFinite(totalPage) && pageNumber >= totalPage) break;
   }
   if (Array.isArray(first)) return all;
   if (first && typeof first === "object") {
