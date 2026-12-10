@@ -196,8 +196,8 @@ export function renderDayHoursHtml(): string {
       if (r.id !== undefined && r.taskId !== undefined) hours.append(hoursInput(r), "h");
       else hours.textContent = fmtHours(r.hours || 0);
       li.append(main, hours);
-      if (r.guid) li.append(deleteButton(r));
-      else if (o.registrations.some((x) => x.guid)) {
+      if (deleteId(r) !== undefined) li.append(deleteButton(r));
+      else if (o.registrations.some((x) => deleteId(x) !== undefined)) {
         const slot = document.createElement("span");
         slot.className = "del-slot";
         li.append(slot);
@@ -263,6 +263,9 @@ export function renderDayHoursHtml(): string {
     return input;
   }
 
+  // Prefer the GUID when the API gives one, else the numeric TimeRegistrationID.
+  const deleteId = (r) => r.guid ?? r.id;
+
   function deleteButton(r) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -289,11 +292,11 @@ export function renderDayHoursHtml(): string {
       btn.disabled = true;
       setStatus("Deleting…");
       try {
-        const res = await app.callServerTool({ name: "delete_time_registration", arguments: { id: r.guid } });
+        const res = await app.callServerTool({ name: "delete_time_registration", arguments: { id: deleteId(r) } });
         if (res.isError) throw new Error(res.content?.[0]?.text || "Delete failed");
         await load(currentDate);
         app.updateModelContext?.({
-          content: [{ type: "text", text: "User deleted the " + r.hours + " h registration on '" + (r.task || r.guid) + "' for " + currentDate + " in the widget." }],
+          content: [{ type: "text", text: "User deleted the " + r.hours + " h registration on '" + (r.task || deleteId(r)) + "' for " + currentDate + " in the widget." }],
         }).catch(() => {});
       } catch (e) {
         btn.disabled = false;

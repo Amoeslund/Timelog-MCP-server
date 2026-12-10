@@ -7,6 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { TimelogClient } from "../dist/client.js";
 import { DAY_HOURS_URI, registerDayOverview, toDayOverview, toTaskOptions } from "../dist/tools/day-overview.js";
 import { registerCreateTimeRegistration } from "../dist/tools/create-registration.js";
+import { registerDeleteTimeRegistration } from "../dist/tools/delete-registration.js";
 import { renderDayHoursHtml } from "../dist/ui/day-hours.js";
 
 const entities = [
@@ -49,8 +50,12 @@ test("widget HTML inlines the MCP Apps bundle without module exports", () => {
   for (const src of scripts) new vm.Script(src); // throws on syntax errors
 });
 
+let requests = [];
 async function connect() {
+  requests = [];
   globalThis.fetch = async (url, opts) => {
+    requests.push({ url: String(url), method: opts?.method ?? "GET" });
+    if (opts?.method === "DELETE") return new Response(null, { status: 204 });
     if (String(url).includes("/v1/user/me")) return Response.json({ Properties: { UserID: 7 } });
     if (opts?.method === "POST") return Response.json({ ok: true });
     return Response.json({ Entities: entities });
@@ -59,6 +64,7 @@ async function connect() {
   const tl = new TimelogClient({ pat: "x", baseUrl: "https://api.example.com" });
   registerDayOverview(server, tl);
   registerCreateTimeRegistration(server, tl);
+  registerDeleteTimeRegistration(server, tl);
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "c", version: "1" });
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -76,4 +82,16 @@ test("create_time_registration links the widget and returns the day overview", a
 
   const resource = await client.readResource({ uri: DAY_HOURS_URI });
   assert.equal(resource.contents[0].mimeType, "text/html;profile=mcp-app");
+});
+
+test("delete_time_registration accepts a numeric TimeRegistrationID or a GUID", async () => {
+  const client = await connect();
+  for (const id of [42, "42", "3f2b8c1e-9a4d-4e2b-8f7a-1c2d3e4f5a6b"]) {
+    const res = await client.callTool({ name: "delete_time_registration", arguments: { id } });
+    assert.ok(!res.isError, JSON.stringify(res));
+    assert.equal(requests.at(-1).url, `https://api.example.com/v1/time-registration/${id}`);
+    assert.equal(requests.at(-1).method, "DELETE");
+  }
+  const bad = await client.callTool({ name: "delete_time_registration", arguments: { id: "../user/me" } });
+  assert.ok(bad.isError);
 });

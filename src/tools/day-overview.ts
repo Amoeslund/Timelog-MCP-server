@@ -16,7 +16,7 @@ export const DAY_HOURS_TOOL_META = { ui: { resourceUri: DAY_HOURS_URI }, [RESOUR
 
 export interface DayRegistration {
   id?: string | number;
-  /** GUID of the registration, needed by delete_time_registration. */
+  /** GUID of the registration, if the API returns one (preferred for deletion). */
   guid?: string;
   taskId?: string | number;
   billable?: boolean;
