@@ -16,3 +16,8 @@ test("bin target is executable with a node shebang", () => {
   assert.ok(statSync(url).mode & 0o111, "bin target is not executable");
   assert.match(readFileSync(url, "utf8"), /^#!\/usr\/bin\/env node\n/);
 });
+
+// @modelcontextprotocol/ext-apps requires Node 20+, so the package must too.
+test("engines.node matches the oldest Node the dependencies support", () => {
+  assert.equal(pkg.engines.node, ">=20.0.0");
+});

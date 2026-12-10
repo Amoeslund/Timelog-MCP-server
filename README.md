@@ -4,7 +4,7 @@ An [MCP](https://modelcontextprotocol.io) server that exposes the [Timelog](http
 
 ## Requirements
 
-**Node.js 18 or higher** — the server uses the native `fetch` global, which was introduced in Node 18. Running on an older version will exit immediately with a clear error message.
+**Node.js 20 or higher** — required by the MCP Apps widget library (`@modelcontextprotocol/ext-apps`). Running on an older version will exit immediately with a clear error message.
 
 The included `.nvmrc` and `bin/run.sh` wrapper target **Node 22**, which is the recommended version for running this server.
 
@@ -199,9 +199,9 @@ Add to your Claude Code `.mcp.json` or Claude Desktop config:
 
 > **Pin the version.** Always reference an exact version (`timelog-mcp@<version>`) in `args` rather than bare `timelog-mcp`. An unpinned `npx -y` silently pulls whatever is tagged `latest` on every launch, which exposes you to unreviewed or compromised releases. Check the available versions with `npm view timelog-mcp versions` and bump the pin deliberately when you upgrade.
 
-`npx` runs the server with whatever `node` is first on the MCP client's `PATH`. It exits with a clear error if that is older than Node 18.
+`npx` runs the server with whatever `node` is first on the MCP client's `PATH`. It exits with a clear error if that is older than Node 20.
 
-> **nvm users:** MCP servers run as subprocesses and don't inherit nvm shell hooks, so your shell's active version doesn't apply. Make sure your nvm default is Node 18+, or run from source with the `bin/run.sh` wrapper (below), which selects the `.nvmrc` version on every launch:
+> **nvm users:** MCP servers run as subprocesses and don't inherit nvm shell hooks, so your shell's active version doesn't apply. Make sure your nvm default is Node 20+, or run from source with the `bin/run.sh` wrapper (below), which selects the `.nvmrc` version on every launch:
 > ```bash
 > nvm alias default 22
 > ```
@@ -233,7 +233,7 @@ Then point your MCP config at the wrapper script so the correct Node version is 
 }
 ```
 
-Alternatively, if you want to call `node` directly, use an absolute path to a Node 18+ binary:
+Alternatively, if you want to call `node` directly, use an absolute path to a Node 20+ binary:
 
 ```json
 {

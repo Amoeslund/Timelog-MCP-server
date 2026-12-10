@@ -19,9 +19,9 @@ import { registerGetLegalEntities } from "./tools/legal-entity.js";
 import { registerDayOverview } from "./tools/day-overview.js";
 
 const [major] = process.versions.node.split(".").map(Number);
-if (major < 18) {
+if (major < 20) {
   process.stderr.write(
-    `[timelog-mcp] Requires Node.js 18+. Running: ${process.version}\n` +
+    `[timelog-mcp] Requires Node.js 20+. Running: ${process.version}\n` +
       `Fix: set nvm default with 'nvm alias default 22'\n`,
   );
   process.exit(1);
