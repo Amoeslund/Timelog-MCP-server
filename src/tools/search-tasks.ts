@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { toTaskOptions } from "./day-overview.js";
 
 export function registerSearchTasks(server: McpServer, client: TimelogClient) {
   server.registerTool(
@@ -20,6 +21,7 @@ export function registerSearchTasks(server: McpServer, client: TimelogClient) {
       const data = await client.get("/v1/task/search-for-time-tracking", params);
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+        structuredContent: toTaskOptions(data),
       };
     },
   );

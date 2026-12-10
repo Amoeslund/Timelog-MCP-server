@@ -53,7 +53,7 @@ Get financial data (billable/invoice status) for time registrations in a date ra
 | `endDate` | string | Yes | End date (YYYY-MM-DD) |
 
 #### `search_tasks`
-Search for tasks the user can register time on. Returns task IDs needed for creating time registrations.
+Search for tasks the user can register time on. Returns task IDs needed for creating time registrations (also as structured `tasks: [{ id, name, project }]`).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -97,6 +97,7 @@ Show the registrations and total hours for a single day. Renders the day-hours w
 In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (e.g. Claude), `create_time_registration`, `update_time_registration`, `create_absence_registration` and `get_day_registrations` show an inline widget with that day's registrations and total hours.
 
 - **Edit hours inline** – click a row's hours, type a new value, press Enter (Esc cancels). Saved via `update_time_registration`.
+- **Add registration** – click *+ Add registration*, search for a task, enter hours (and an optional comment), then *Add*. Saved via `create_time_registration` on the day shown.
 - **‹ / ›** – jump to the previous / next day. **↻** refreshes.
 
 Hosts without MCP Apps support just get the normal text result.

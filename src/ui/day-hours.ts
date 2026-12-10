@@ -74,6 +74,26 @@ export function renderDayHoursHtml(): string {
   .hours input.saving { opacity: .5; }
   .hours input.failed { border-color: var(--color-text-danger, #c0392b); }
   .hours { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+  .add-toggle { margin-top: 10px; width: 100%; padding: 6px; }
+  form.add { display: none; margin-top: 10px; gap: 8px; flex-direction: column; }
+  form.add.open { display: flex; }
+  form.add .row { display: flex; gap: 8px; }
+  form.add input[type=text], form.add input[type=number], form.add input[type=search] {
+    font: inherit; padding: 5px 8px; border-radius: 6px; min-width: 0;
+    border: 1px solid var(--color-border-primary, rgba(127,127,127,.4));
+    background: var(--color-background-primary, Canvas); color: inherit;
+  }
+  form.add .task-search { flex: 1; }
+  form.add .hours-in { width: 80px; }
+  form.add .comment-in { flex: 1; }
+  .results { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto;
+    border: 1px solid var(--color-border-secondary, rgba(127,127,127,.2)); border-radius: 6px; }
+  .results:empty { display: none; }
+  .results li { border-top: 0; padding: 6px 8px; cursor: pointer; display: block; }
+  .results li:hover, .results li.active { background: var(--color-background-secondary, rgba(127,127,127,.12)); }
+  .selected { font-size: 13px; }
+  .selected:empty { display: none; }
+  .primary { background: var(--color-background-info, #2563eb); color: var(--color-text-inverse, #fff); border-color: transparent; }
   .empty, .error { font-size: 13px; color: var(--color-text-secondary, GrayText); margin-top: 8px; }
   .error { color: var(--color-text-danger, #c0392b); }
 </style>
@@ -89,6 +109,20 @@ export function renderDayHoursHtml(): string {
   <div class="total" id="total">–</div>
   <ul id="list"></ul>
   <div id="status" class="empty">Waiting for data…</div>
+  <button type="button" id="add-toggle" class="add-toggle">+ Add registration</button>
+  <form id="add" class="add" autocomplete="off">
+    <input type="search" id="task-search" class="task-search" placeholder="Search task or project…" aria-label="Search task">
+    <ul id="results" class="results" role="listbox"></ul>
+    <div id="selected" class="selected"></div>
+    <div class="row">
+      <input type="number" id="add-hours" class="hours-in" min="0.25" max="24" step="0.25" placeholder="Hours" aria-label="Hours" required>
+      <input type="text" id="add-comment" class="comment-in" placeholder="Comment (optional)" aria-label="Comment">
+    </div>
+    <div class="row">
+      <button type="submit" id="add-save" class="primary">Add</button>
+      <button type="button" id="add-cancel">Cancel</button>
+    </div>
+  </form>
 </div>
 <script>${bundle}</script>
 <script>
@@ -214,6 +248,100 @@ export function renderDayHoursHtml(): string {
     else load(currentDate);
   };
   app.onhostcontextchanged = applyContext;
+
+  // --- Add registration ---
+  let selectedTask, searchTimer, searchSeq = 0;
+  const form = $("add");
+
+  function resetForm() {
+    form.reset();
+    selectedTask = undefined;
+    $("results").replaceChildren();
+    $("selected").textContent = "";
+  }
+  function toggleForm(open) {
+    form.classList.toggle("open", open);
+    $("add-toggle").style.display = open ? "none" : "";
+    if (open) { $("task-search").focus(); searchTasks(""); } else resetForm();
+  }
+  function selectTask(t) {
+    selectedTask = t;
+    $("selected").textContent = "Task: " + t.name + (t.project ? " · " + t.project : "");
+    $("results").replaceChildren();
+    $("task-search").value = "";
+    $("add-hours").focus();
+  }
+  async function searchTasks(text) {
+    const seq = ++searchSeq;
+    try {
+      const args = text ? { searchText: text } : {};
+      const res = await app.callServerTool({ name: "search_tasks", arguments: args });
+      if (seq !== searchSeq) return;
+      if (res.isError) throw new Error(res.content?.[0]?.text || "Search failed");
+      const tasks = (res.structuredContent?.tasks || []).slice(0, 10);
+      $("results").replaceChildren(...tasks.map((t) => {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        const name = document.createElement("div");
+        name.className = "task";
+        name.textContent = t.name;
+        li.append(name);
+        if (t.project) {
+          const m = document.createElement("div");
+          m.className = "meta";
+          m.textContent = t.project;
+          li.append(m);
+        }
+        li.onclick = () => selectTask(t);
+        return li;
+      }));
+      if (!tasks.length) {
+        const li = document.createElement("li");
+        li.className = "meta";
+        li.textContent = text ? "No tasks match \u201c" + text + "\u201d." : "Type to search tasks.";
+        $("results").append(li);
+      }
+    } catch (e) {
+      if (seq === searchSeq) setStatus(String(e?.message || e), true);
+    }
+  }
+  $("task-search").addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    const text = e.target.value.trim();
+    searchTimer = setTimeout(() => searchTasks(text), 300);
+  });
+  $("task-search").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("results").firstElementChild?.click(); }
+  });
+  $("add-toggle").onclick = () => toggleForm(true);
+  $("add-cancel").onclick = () => toggleForm(false);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const hours = Number($("add-hours").value);
+    if (!selectedTask) { setStatus("Pick a task first.", true); $("task-search").focus(); return; }
+    if (!currentDate) { setStatus("No day selected.", true); return; }
+    if (!Number.isFinite(hours) || hours <= 0) { setStatus("Enter the number of hours.", true); $("add-hours").focus(); return; }
+    const comment = $("add-comment").value.trim();
+    const args = { TaskID: selectedTask.id, Date: currentDate, Hours: hours };
+    if (comment) args.Comment = comment;
+    $("add-save").disabled = true;
+    setStatus("Saving…");
+    try {
+      const res = await app.callServerTool({ name: "create_time_registration", arguments: args });
+      if (res.isError) throw new Error(res.content?.[0]?.text || "Could not create registration");
+      const task = selectedTask;
+      toggleForm(false);
+      if (res.structuredContent?.registrations) render(res.structuredContent);
+      else await load(currentDate);
+      app.updateModelContext?.({
+        content: [{ type: "text", text: "User added " + hours + " h on '" + task.name + "' for " + currentDate + " in the widget." }],
+      }).catch(() => {});
+    } catch (e) {
+      setStatus(String(e?.message || e), true);
+    } finally {
+      $("add-save").disabled = false;
+    }
+  });
 
   $("prev").onclick = () => currentDate && load(shift(currentDate, -1));
   $("next").onclick = () => currentDate && load(shift(currentDate, 1));

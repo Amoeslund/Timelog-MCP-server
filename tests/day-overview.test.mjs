@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { TimelogClient } from "../dist/client.js";
-import { DAY_HOURS_URI, registerDayOverview, toDayOverview } from "../dist/tools/day-overview.js";
+import { DAY_HOURS_URI, registerDayOverview, toDayOverview, toTaskOptions } from "../dist/tools/day-overview.js";
 import { registerCreateTimeRegistration } from "../dist/tools/create-registration.js";
 import { renderDayHoursHtml } from "../dist/ui/day-hours.js";
 
@@ -27,11 +27,16 @@ test("toDayOverview handles empty / unknown shapes", () => {
   assert.equal(toDayOverview("2026-12-10", []).totalHours, 0);
 });
 
+test("toTaskOptions normalises task search results", () => {
+  const { tasks } = toTaskOptions({ Entities: [{ Properties: { TaskID: 5, TaskName: "Dev", ProjectName: "Acme" } }, { Properties: { Foo: 1 } }] });
+  assert.deepEqual(tasks, [{ id: 5, name: "Dev", project: "Acme" }]);
+});
+
 test("widget HTML inlines the MCP Apps bundle without module exports", () => {
   const html = renderDayHoursHtml();
   assert.match(html, /window\.McpExtApps=\{/);
   assert.doesNotMatch(html, /export\s*\{[^}]*\}\s*;?\s*<\/script>/);
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+  const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1]);
   assert.equal(scripts.length, 2);
   for (const src of scripts) new vm.Script(src); // throws on syntax errors
 });

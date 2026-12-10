@@ -82,6 +82,23 @@ export function toDayOverview(date: string, data: unknown): DayOverview {
   return { date, totalHours, registrations };
 }
 
+export interface TaskOption {
+  id: string | number;
+  name: string;
+  project?: string;
+}
+
+/** Normalises the Timelog task search response into selectable options. */
+export function toTaskOptions(data: unknown): { tasks: TaskOption[]; [key: string]: unknown } {
+  const tasks = toItems(data).flatMap((o) => {
+    const id = pick(o, "TaskID", "TaskId", "ID", "Id") as string | number | undefined;
+    if (id === undefined) return [];
+    const name = str(pick(o, "TaskName", "Name", "TaskNo")) ?? String(id);
+    return [{ id, name, project: str(pick(o, "ProjectName", "ProjectNo", "CustomerName")) }];
+  });
+  return { tasks };
+}
+
 export async function fetchDayOverview(client: TimelogClient, date: string): Promise<DayOverview> {
   const data = await client.get("/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
   return toDayOverview(date, data);
