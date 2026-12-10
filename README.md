@@ -4,7 +4,7 @@ An [MCP](https://modelcontextprotocol.io) server that exposes the [Timelog](http
 
 ## Requirements
 
-**Node.js 18 or higher** — the server uses the native `fetch` global, which was introduced in Node 18. Running on an older version will exit immediately with a clear error message.
+**Node.js 20 or higher** — required by the MCP Apps widget library (`@modelcontextprotocol/ext-apps`). Running on an older version will exit immediately with a clear error message.
 
 The included `.nvmrc` and `bin/run.sh` wrapper target **Node 22**, which is the recommended version for running this server.
 
@@ -53,7 +53,7 @@ Get financial data (billable/invoice status) for time registrations in a date ra
 | `endDate` | string | Yes | End date (YYYY-MM-DD) |
 
 #### `search_tasks`
-Search for tasks the user can register time on. Returns task IDs needed for creating time registrations.
+Search for tasks the user can register time on. Returns task IDs needed for creating time registrations (also as structured `tasks: [{ id, name, project }]`).
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
@@ -84,6 +84,23 @@ Update an existing time registration. Only supply the fields you want to change.
 | `Comment` | string | No | New comment |
 | `JiraId` | string | No | JIRA ticket ID (e.g. SGI-82108) |
 | `Billable` | boolean | No | Whether this time is billable |
+
+#### `get_day_registrations`
+Show the registrations and total hours for a single day. Renders the day-hours widget (see below).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `date` | string | Yes | Date (YYYY-MM-DD) |
+
+### Day hours widget
+
+In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (e.g. Claude), `create_time_registration`, `update_time_registration`, `create_absence_registration` and `get_day_registrations` show an inline widget with that day's registrations and total hours.
+
+- **Edit hours inline** – click a row's hours, type a new value, press Enter (Esc cancels). Saved via `update_time_registration`.
+- **Add registration** – click *+ Add registration*, search for a task, enter hours (and an optional comment), then *Add*. Saved via `create_time_registration` on the day shown.
+- **‹ / ›** – jump to the previous / next day. **↻** refreshes.
+
+Hosts without MCP Apps support just get the normal text result.
 
 #### `delete_time_registration`
 Delete a time registration by its GUID.
@@ -182,9 +199,9 @@ Add to your Claude Code `.mcp.json` or Claude Desktop config:
 
 > **Pin the version.** Always reference an exact version (`timelog-mcp@<version>`) in `args` rather than bare `timelog-mcp`. An unpinned `npx -y` silently pulls whatever is tagged `latest` on every launch, which exposes you to unreviewed or compromised releases. Check the available versions with `npm view timelog-mcp versions` and bump the pin deliberately when you upgrade.
 
-`npx` runs the server with whatever `node` is first on the MCP client's `PATH`. It exits with a clear error if that is older than Node 18.
+`npx` runs the server with whatever `node` is first on the MCP client's `PATH`. It exits with a clear error if that is older than Node 20.
 
-> **nvm users:** MCP servers run as subprocesses and don't inherit nvm shell hooks, so your shell's active version doesn't apply. Make sure your nvm default is Node 18+, or run from source with the `bin/run.sh` wrapper (below), which selects the `.nvmrc` version on every launch:
+> **nvm users:** MCP servers run as subprocesses and don't inherit nvm shell hooks, so your shell's active version doesn't apply. Make sure your nvm default is Node 20+, or run from source with the `bin/run.sh` wrapper (below), which selects the `.nvmrc` version on every launch:
 > ```bash
 > nvm alias default 22
 > ```
@@ -216,7 +233,7 @@ Then point your MCP config at the wrapper script so the correct Node version is 
 }
 ```
 
-Alternatively, if you want to call `node` directly, use an absolute path to a Node 18+ binary:
+Alternatively, if you want to call `node` directly, use an absolute path to a Node 20+ binary:
 
 ```json
 {

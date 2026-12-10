@@ -1,6 +1,6 @@
 {
   "name": "@amoeslund/timelog-mcp",
-  "version": "1.8.2",
+  "version": "1.9.0",
   "description": "MCP server for Timelog time registrations",
   "type": "module",
   "bin": {
@@ -32,14 +32,15 @@
     "registry": "https://npm.pkg.github.com"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.30.0",
-    "zod": "^4.4.3"
+    "@modelcontextprotocol/ext-apps": "^1.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^26.4.1",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }
 }

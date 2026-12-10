@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
 
 export function registerCreateAbsenceRegistration(server: McpServer, client: TimelogClient) {
   server.registerTool(
@@ -8,6 +9,7 @@ export function registerCreateAbsenceRegistration(server: McpServer, client: Tim
     {
       description:
         "Create an absence registration (e.g. vacation, sick leave). Use search_absence_codes to find the AbsenceCodeID. Registers a full day by default; specify Hours for partial days.",
+      _meta: DAY_HOURS_TOOL_META,
       inputSchema: z.object({
         AbsenceCodeID: z.union([z.number(), z.string().transform(Number)]).describe("Absence code identifier (from search_absence_codes)"),
         Date: z.string().describe("Date of the absence, format YYYY-MM-DD"),
@@ -32,8 +34,10 @@ export function registerCreateAbsenceRegistration(server: McpServer, client: Tim
       }
 
       const data = await client.post(endpoint, body);
+      const overview = await tryFetchDayOverview(client, date);
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+        ...(overview && { structuredContent: overview }),
       };
     },
   );
