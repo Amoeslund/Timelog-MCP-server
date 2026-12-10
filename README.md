@@ -85,6 +85,22 @@ Update an existing time registration. Only supply the fields you want to change.
 | `JiraId` | string | No | JIRA ticket ID (e.g. SGI-82108) |
 | `Billable` | boolean | No | Whether this time is billable |
 
+#### `get_day_registrations`
+Show the registrations and total hours for a single day. Renders the day-hours widget (see below).
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `date` | string | Yes | Date (YYYY-MM-DD) |
+
+### Day hours widget
+
+In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (e.g. Claude), `create_time_registration`, `update_time_registration`, `create_absence_registration` and `get_day_registrations` show an inline widget with that day's registrations and total hours.
+
+- **Edit hours inline** – click a row's hours, type a new value, press Enter (Esc cancels). Saved via `update_time_registration`.
+- **‹ / ›** – jump to the previous / next day. **↻** refreshes.
+
+Hosts without MCP Apps support just get the normal text result.
+
 #### `delete_time_registration`
 Delete a time registration by its GUID.
 

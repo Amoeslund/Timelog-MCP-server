@@ -1,12 +1,20 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
+
+function dateOf(data: unknown): string | undefined {
+  const o = data as { Date?: unknown; Properties?: { Date?: unknown } } | undefined;
+  const d = o?.Date ?? o?.Properties?.Date;
+  return typeof d === "string" ? d.slice(0, 10) : undefined;
+}
 
 export function registerUpdateTimeRegistration(server: McpServer, client: TimelogClient) {
   server.registerTool(
     "update_time_registration",
     {
       description: "Update an existing time registration (hours, comment, date, billable status).",
+      _meta: DAY_HOURS_TOOL_META,
       inputSchema: z.object({
         TimeRegistrationID: z.union([z.number(), z.string().transform(Number)]).describe("Time registration ID to update"),
         TaskID: z.union([z.number(), z.string().transform(Number)]).describe("Task identifier"),
@@ -38,8 +46,11 @@ export function registerUpdateTimeRegistration(server: McpServer, client: Timelo
       if (JiraId !== undefined) body.AdditionalComment = JiraId;
 
       const data = await client.post("/v1/time-registration/update-time", body);
+      const day = date ?? dateOf(data);
+      const overview = day ? await tryFetchDayOverview(client, day) : undefined;
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+        ...(overview && { structuredContent: overview }),
       };
     },
   );

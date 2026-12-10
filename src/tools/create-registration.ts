@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
 
 interface UserMeResponse {
   Properties: { UserID: number };
@@ -13,6 +14,7 @@ export function registerCreateTimeRegistration(server: McpServer, client: Timelo
     {
       description:
         "Create a new time registration on a task. Use search_tasks first to find the TaskID.",
+      _meta: DAY_HOURS_TOOL_META,
       inputSchema: z.object({
         TaskID: z.union([z.number(), z.string().transform(Number)]).describe("Task identifier (from search_tasks)"),
         Date: z.string().describe("Date of the registration, format YYYY-MM-DD"),
@@ -41,8 +43,10 @@ export function registerCreateTimeRegistration(server: McpServer, client: Timelo
       body.Billable = billable;
 
       const data = await client.post("/v1/time-registration", body);
+      const overview = await tryFetchDayOverview(client, date);
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
+        ...(overview && { structuredContent: overview }),
       };
     },
   );

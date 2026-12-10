@@ -16,6 +16,7 @@ import { registerSearchAbsenceCodes } from "./tools/search-absence-codes.js";
 import { registerCreateAbsenceRegistration } from "./tools/create-absence-registration.js";
 import { registerSubmitTimesheet } from "./tools/submit-timesheet.js";
 import { registerGetLegalEntities } from "./tools/legal-entity.js";
+import { registerDayOverview } from "./tools/day-overview.js";
 
 const [major] = process.versions.node.split(".").map(Number);
 if (major < 18) {
@@ -47,6 +48,7 @@ registerSearchAbsenceCodes(server, client);
 registerCreateAbsenceRegistration(server, client);
 registerSubmitTimesheet(server, client);
 registerGetLegalEntities(server, client);
+registerDayOverview(server, client);
 
 const transport = new StdioServerTransport();
 await server.connect(transport);
