@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { getAllPages } from "../paging.js";
 import { renderDayHoursHtml } from "../ui/day-hours.js";
 
 export const DAY_HOURS_URI = "ui://timelog/day-hours.html";
@@ -113,7 +114,7 @@ export function toTaskOptions(data: unknown): { tasks: TaskOption[]; [key: strin
 }
 
 export async function fetchDayOverview(client: TimelogClient, date: string): Promise<DayOverview> {
-  const data = await client.get("/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
+  const data = await getAllPages(client, "/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
   return toDayOverview(date, data);
 }
 
