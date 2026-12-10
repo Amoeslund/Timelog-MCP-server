@@ -97,17 +97,18 @@ Show the registrations and total hours for a single day. Renders the day-hours w
 In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps) (e.g. Claude), `create_time_registration`, `update_time_registration`, `create_absence_registration` and `get_day_registrations` show an inline widget with that day's registrations and total hours.
 
 - **Edit hours inline** – click a row's hours, type a new value, press Enter (Esc cancels). Saved via `update_time_registration`.
+- **Delete** – click a row's 🗑, then *Delete?* to confirm (it disarms after 3 s). Saved via `delete_time_registration` (uses the GUID if the API returns one, else the numeric `TimeRegistrationID`).
 - **Add registration** – click *+ Add registration*, search for a task, enter hours (and an optional comment), then *Add*. Saved via `create_time_registration` on the day shown.
 - **‹ / ›** – jump to the previous / next day. **↻** refreshes.
 
 Hosts without MCP Apps support just get the normal text result.
 
 #### `delete_time_registration`
-Delete a time registration by its GUID.
+Delete a time registration by its ID.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `id` | string (UUID) | Yes | GUID of the time registration to delete |
+| `id` | number or string (UUID) | Yes | `TimeRegistrationID` or GUID of the time registration to delete |
 
 ### Absence
 

@@ -7,6 +7,7 @@ import {
 } from "@modelcontextprotocol/ext-apps/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { getAllPages } from "../paging.js";
 import { renderDayHoursHtml } from "../ui/day-hours.js";
 
 export const DAY_HOURS_URI = "ui://timelog/day-hours.html";
@@ -16,6 +17,8 @@ export const DAY_HOURS_TOOL_META = { ui: { resourceUri: DAY_HOURS_URI }, [RESOUR
 
 export interface DayRegistration {
   id?: string | number;
+  /** GUID of the registration, if the API returns one (preferred for deletion). */
+  guid?: string;
   taskId?: string | number;
   billable?: boolean;
   task?: string;
@@ -55,6 +58,16 @@ function toHours(o: Raw): number {
   return minutes !== undefined ? (Number(minutes) || 0) / 60 : 0;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toGuid(o: Raw): string | undefined {
+  for (const key of ["TimeRegistrationGUID", "TimeRegistrationGuid", "GUID", "Guid", "ID", "Id", "TimeRegistrationID"]) {
+    const v = o[key];
+    if (typeof v === "string" && UUID.test(v)) return v;
+  }
+  return undefined;
+}
+
 function toBillable(o: Raw): boolean | undefined {
   const b = pick(o, "Billable", "IsBillable");
   if (b !== undefined) return Boolean(b);
@@ -71,6 +84,7 @@ export function toDayOverview(date: string, data: unknown): DayOverview {
     })
     .map((o) => ({
       id: pick(o, "TimeRegistrationID", "ID", "Id") as string | number | undefined,
+      guid: toGuid(o),
       taskId: pick(o, "TaskID", "TaskId") as string | number | undefined,
       billable: toBillable(o),
       task: str(pick(o, "TaskName", "TaskNo", "Name", "AbsenceCodeName", "AbsenceName")),
@@ -100,7 +114,7 @@ export function toTaskOptions(data: unknown): { tasks: TaskOption[]; [key: strin
 }
 
 export async function fetchDayOverview(client: TimelogClient, date: string): Promise<DayOverview> {
-  const data = await client.get("/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
+  const data = await getAllPages(client, "/v1/time-tracking-item/get-by-date", { startDate: date, endDate: date });
   return toDayOverview(date, data);
 }
 

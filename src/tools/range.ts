@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { getAllPages } from "../paging.js";
 
 export function registerGetRegistrationsByDateRange(server: McpServer, client: TimelogClient) {
   server.registerTool(
@@ -13,10 +14,7 @@ export function registerGetRegistrationsByDateRange(server: McpServer, client: T
       }),
     },
     async ({ startDate, endDate }) => {
-      const data = await client.get("/v1/time-tracking-item/get-by-date", {
-        startDate,
-        endDate,
-      });
+      const data = await getAllPages(client, "/v1/time-tracking-item/get-by-date", { startDate, endDate });
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
       };

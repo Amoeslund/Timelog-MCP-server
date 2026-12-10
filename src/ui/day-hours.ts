@@ -54,7 +54,8 @@ export function renderDayHoursHtml(): string {
     background: var(--color-background-secondary, transparent);
     color: inherit;
   }
-  .total { font-size: 28px; font-weight: 700; margin: 8px 0 2px; }
+  .total-row { display: flex; align-items: baseline; gap: 12px; height: 40px; margin-top: 6px; }
+  .total { font-size: 28px; font-weight: 700; white-space: nowrap; }
   .total small { font-size: 13px; font-weight: 400; color: var(--color-text-secondary, GrayText); }
   ul { list-style: none; padding: 0; margin: 10px 0 0; }
   li {
@@ -86,15 +87,33 @@ export function renderDayHoursHtml(): string {
   form.add .task-search { flex: 1; }
   form.add .hours-in { width: 80px; }
   form.add .comment-in { flex: 1; }
-  .results { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto;
+  .results { list-style: none; margin: 0; padding: 0; height: 156px; overflow: auto;
     border: 1px solid var(--color-border-secondary, rgba(127,127,127,.2)); border-radius: 6px; }
-  .results:empty { display: none; }
   .results li { border-top: 0; padding: 6px 8px; cursor: pointer; display: block; }
   .results li:hover, .results li.active { background: var(--color-background-secondary, rgba(127,127,127,.12)); }
-  .selected { font-size: 13px; }
-  .selected:empty { display: none; }
+  .selected { font-size: 13px; height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .primary { background: var(--color-background-info, #2563eb); color: var(--color-text-inverse, #fff); border-color: transparent; }
-  .empty, .error { font-size: 13px; color: var(--color-text-secondary, GrayText); margin-top: 8px; }
+  .del, .del-slot { width: 64px; flex: none; }
+  .del {
+    border: 0; background: transparent; padding: 2px 0; text-align: center; align-self: center;
+    color: var(--color-text-secondary, GrayText); opacity: .6;
+  }
+  li:hover .del, .del:focus { opacity: 1; }
+  .del.confirm {
+    opacity: 1; color: var(--color-text-inverse, #fff);
+    background: var(--color-text-danger, #c0392b); font-size: 12px;
+  }
+  #status {
+    flex: 1; min-width: 0; text-align: right; font-size: 13px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--color-text-secondary, GrayText);
+  }
+  #status.error { color: var(--color-text-danger, #c0392b); }
+  #list { transition: opacity .15s; }
+  #list.loading { opacity: .45; pointer-events: none; }
+  #list > li { box-sizing: border-box; min-height: 52px; }
+  li.placeholder { align-items: center; color: var(--color-text-secondary, GrayText); font-size: 13px; }
+  .skeleton { height: 12px; border-radius: 4px; background: var(--color-background-secondary, rgba(127,127,127,.15)); }
   .error { color: var(--color-text-danger, #c0392b); }
 </style>
 </head>
@@ -106,9 +125,14 @@ export function renderDayHoursHtml(): string {
     <button id="next" title="Next day" aria-label="Next day">&#8250;</button>
     <button id="refresh" title="Refresh" aria-label="Refresh">&#8635;</button>
   </header>
-  <div class="total" id="total">–</div>
-  <ul id="list"></ul>
-  <div id="status" class="empty">Waiting for data…</div>
+  <div class="total-row">
+    <div class="total" id="total">– h</div>
+    <div id="status" role="status" aria-live="polite"></div>
+  </div>
+  <ul id="list">
+    <li class="placeholder"><div class="main"><div class="skeleton" style="width:55%"></div><div class="skeleton" style="width:35%;margin-top:8px"></div></div></li>
+    <li class="placeholder"><div class="main"><div class="skeleton" style="width:45%"></div><div class="skeleton" style="width:30%;margin-top:8px"></div></div></li>
+  </ul>
   <button type="button" id="add-toggle" class="add-toggle">+ Add registration</button>
   <form id="add" class="add" autocomplete="off">
     <input type="search" id="task-search" class="task-search" placeholder="Search task or project…" aria-label="Search task">
@@ -141,7 +165,8 @@ export function renderDayHoursHtml(): string {
 
   function setStatus(text, isError) {
     $("status").textContent = text || "";
-    $("status").className = isError ? "error" : "empty";
+    $("status").title = text || "";
+    $("status").className = isError ? "error" : "";
   }
 
   function render(o) {
@@ -162,21 +187,41 @@ export function renderDayHoursHtml(): string {
       task.className = "task";
       task.textContent = r.task || "Registration";
       main.append(task);
-      const meta = [r.project, r.comment].filter(Boolean).join(" · ");
-      if (meta) {
-        const m = document.createElement("div");
-        m.className = "meta";
-        m.textContent = meta;
-        main.append(m);
-      }
+      const m = document.createElement("div");
+      m.className = "meta";
+      m.textContent = [r.project, r.comment].filter(Boolean).join(" · ") || "\u00a0";
+      main.append(m);
       const hours = document.createElement("div");
       hours.className = "hours";
       if (r.id !== undefined && r.taskId !== undefined) hours.append(hoursInput(r), "h");
       else hours.textContent = fmtHours(r.hours || 0);
       li.append(main, hours);
+      if (deleteId(r) !== undefined) li.append(deleteButton(r));
+      else if (o.registrations.some((x) => deleteId(x) !== undefined)) {
+        const slot = document.createElement("span");
+        slot.className = "del-slot";
+        li.append(slot);
+      }
       return li;
     }));
-    setStatus(o.registrations.length ? "" : "No hours registered on this day.");
+    if (!o.registrations.length) {
+      const li = document.createElement("li");
+      li.className = "placeholder";
+      li.innerHTML = '<div class="main"><div class="task">No hours registered</div><div class="meta">Use + Add registration below</div></div>';
+      list.append(li);
+    }
+    list.classList.remove("loading");
+    holdHeight(list);
+    setStatus("");
+  }
+
+  // Never let the list shrink while the widget is open: switching days or
+  // deleting rows would otherwise make the whole widget jump up and down.
+  let listMax = 0;
+  function holdHeight(list) {
+    list.style.minHeight = "";
+    listMax = Math.max(listMax, list.offsetHeight);
+    list.style.minHeight = listMax + "px";
   }
 
   function hoursInput(r) {
@@ -218,16 +263,65 @@ export function renderDayHoursHtml(): string {
     return input;
   }
 
+  // Prefer the GUID when the API gives one, else the numeric TimeRegistrationID.
+  const deleteId = (r) => r.guid ?? r.id;
+
+  function deleteButton(r) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "del";
+    btn.textContent = "\u{1F5D1}";
+    btn.title = "Delete registration";
+    btn.setAttribute("aria-label", "Delete " + (r.task || "registration"));
+    let armed, timer;
+    const disarm = () => {
+      armed = false;
+      clearTimeout(timer);
+      btn.classList.remove("confirm");
+      btn.textContent = "\u{1F5D1}";
+    };
+    btn.onclick = async () => {
+      if (!armed) {
+        armed = true;
+        btn.classList.add("confirm");
+        btn.textContent = "Delete?";
+        timer = setTimeout(disarm, 3000);
+        return;
+      }
+      clearTimeout(timer);
+      btn.disabled = true;
+      setStatus("Deleting…");
+      try {
+        const res = await app.callServerTool({ name: "delete_time_registration", arguments: { id: deleteId(r) } });
+        if (res.isError) throw new Error(res.content?.[0]?.text || "Delete failed");
+        await load(currentDate);
+        app.updateModelContext?.({
+          content: [{ type: "text", text: "User deleted the " + r.hours + " h registration on '" + (r.task || deleteId(r)) + "' for " + currentDate + " in the widget." }],
+        }).catch(() => {});
+      } catch (e) {
+        btn.disabled = false;
+        disarm();
+        setStatus(String(e?.message || e), true);
+      }
+    };
+    btn.addEventListener("blur", () => armed && setTimeout(disarm, 150));
+    return btn;
+  }
+
   const app = new App({ name: "Timelog day hours", version: "1.0.0" });
 
   async function load(date) {
     if (!date) return;
+    currentDate = date;
+    $("title").textContent = fmtDate(date);
+    $("list").classList.add("loading");
     setStatus("Loading…");
     try {
       const res = await app.callServerTool({ name: "get_day_registrations", arguments: { date } });
       if (res.isError) throw new Error(res.content?.[0]?.text || "Request failed");
       render(res.structuredContent);
     } catch (e) {
+      $("list").classList.remove("loading");
       setStatus(String(e?.message || e), true);
     }
   }
@@ -273,6 +367,12 @@ export function renderDayHoursHtml(): string {
   }
   async function searchTasks(text) {
     const seq = ++searchSeq;
+    if (!$("results").children.length) {
+      const li = document.createElement("li");
+      li.className = "meta";
+      li.textContent = "Searching…";
+      $("results").replaceChildren(li);
+    }
     try {
       const args = text ? { searchText: text } : {};
       const res = await app.callServerTool({ name: "search_tasks", arguments: args });

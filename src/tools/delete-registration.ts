@@ -6,13 +6,15 @@ export function registerDeleteTimeRegistration(server: McpServer, client: Timelo
   server.registerTool(
     "delete_time_registration",
     {
-      description: "Delete a time registration by its GUID.",
+      description: "Delete a time registration by its ID (numeric TimeRegistrationID or GUID).",
       inputSchema: z.object({
-        id: z.string().uuid().describe("GUID of the time registration to delete"),
+        id: z
+          .union([z.string().uuid(), z.number().int().positive(), z.string().regex(/^\d+$/)])
+          .describe("TimeRegistrationID (number) or GUID of the time registration to delete"),
       }),
     },
     async ({ id }) => {
-      await client.delete(`/v1/time-registration/${id}`);
+      await client.delete(`/v1/time-registration/${encodeURIComponent(String(id))}`);
       return {
         content: [{ type: "text" as const, text: `Time registration ${id} deleted.` }],
       };
