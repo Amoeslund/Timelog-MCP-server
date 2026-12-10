@@ -1,9 +1,8 @@
 import test from "node:test";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
+import { McpServer } from "@modelcontextprotocol/server";
 import { TimelogClient } from "../dist/client.js";
 import { DAY_HOURS_URI, registerDayOverview, toDayOverview, toTaskOptions } from "../dist/tools/day-overview.js";
 import { registerCreateTimeRegistration } from "../dist/tools/create-registration.js";
