@@ -94,6 +94,16 @@ export function renderDayHoursHtml(): string {
   .selected { font-size: 13px; }
   .selected:empty { display: none; }
   .primary { background: var(--color-background-info, #2563eb); color: var(--color-text-inverse, #fff); border-color: transparent; }
+  .del, .del-slot { width: 64px; flex: none; }
+  .del {
+    border: 0; background: transparent; padding: 2px 0; text-align: center; align-self: center;
+    color: var(--color-text-secondary, GrayText); opacity: .6;
+  }
+  li:hover .del, .del:focus { opacity: 1; }
+  .del.confirm {
+    opacity: 1; color: var(--color-text-inverse, #fff);
+    background: var(--color-text-danger, #c0392b); font-size: 12px;
+  }
   .empty, .error { font-size: 13px; color: var(--color-text-secondary, GrayText); margin-top: 8px; }
   .error { color: var(--color-text-danger, #c0392b); }
 </style>
@@ -174,6 +184,12 @@ export function renderDayHoursHtml(): string {
       if (r.id !== undefined && r.taskId !== undefined) hours.append(hoursInput(r), "h");
       else hours.textContent = fmtHours(r.hours || 0);
       li.append(main, hours);
+      if (r.guid) li.append(deleteButton(r));
+      else if (o.registrations.some((x) => x.guid)) {
+        const slot = document.createElement("span");
+        slot.className = "del-slot";
+        li.append(slot);
+      }
       return li;
     }));
     setStatus(o.registrations.length ? "" : "No hours registered on this day.");
@@ -216,6 +232,48 @@ export function renderDayHoursHtml(): string {
     input.addEventListener("change", save);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); if (e.key === "Escape") { input.value = String(r.hours || 0); input.blur(); } });
     return input;
+  }
+
+  function deleteButton(r) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "del";
+    btn.textContent = "\u{1F5D1}";
+    btn.title = "Delete registration";
+    btn.setAttribute("aria-label", "Delete " + (r.task || "registration"));
+    let armed, timer;
+    const disarm = () => {
+      armed = false;
+      clearTimeout(timer);
+      btn.classList.remove("confirm");
+      btn.textContent = "\u{1F5D1}";
+    };
+    btn.onclick = async () => {
+      if (!armed) {
+        armed = true;
+        btn.classList.add("confirm");
+        btn.textContent = "Delete?";
+        timer = setTimeout(disarm, 3000);
+        return;
+      }
+      clearTimeout(timer);
+      btn.disabled = true;
+      setStatus("Deleting…");
+      try {
+        const res = await app.callServerTool({ name: "delete_time_registration", arguments: { id: r.guid } });
+        if (res.isError) throw new Error(res.content?.[0]?.text || "Delete failed");
+        await load(currentDate);
+        app.updateModelContext?.({
+          content: [{ type: "text", text: "User deleted the " + r.hours + " h registration on '" + (r.task || r.guid) + "' for " + currentDate + " in the widget." }],
+        }).catch(() => {});
+      } catch (e) {
+        btn.disabled = false;
+        disarm();
+        setStatus(String(e?.message || e), true);
+      }
+    };
+    btn.addEventListener("blur", () => armed && setTimeout(disarm, 150));
+    return btn;
   }
 
   const app = new App({ name: "Timelog day hours", version: "1.0.0" });

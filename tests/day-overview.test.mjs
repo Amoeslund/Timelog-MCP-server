@@ -22,6 +22,14 @@ test("toDayOverview normalises entities and filters to the day", () => {
   assert.equal(o.registrations[0].project, "Acme");
 });
 
+test("toDayOverview exposes the registration GUID for deletion", () => {
+  const guid = "3f2b8c1e-9a4d-4e2b-8f7a-1c2d3e4f5a6b";
+  const o = toDayOverview("2026-12-10", [{ Properties: { TimeRegistrationID: 42, ID: guid, Hours: 1 } }, { Properties: { ID: 7, Hours: 1 } }]);
+  assert.equal(o.registrations[0].guid, guid);
+  assert.equal(o.registrations[0].id, 42);
+  assert.equal(o.registrations[1].guid, undefined);
+});
+
 test("toDayOverview handles empty / unknown shapes", () => {
   assert.deepEqual(toDayOverview("2026-12-10", null).registrations, []);
   assert.equal(toDayOverview("2026-12-10", []).totalHours, 0);
