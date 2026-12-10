@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { getAllPages } from "../paging.js";
 
 export function registerGetTimesheetStatus(server: McpServer, client: TimelogClient) {
   server.registerTool(
@@ -33,7 +34,7 @@ export function registerGetTimesheetStatus(server: McpServer, client: TimelogCli
       if (approverId !== undefined) params.approverId = String(approverId);
       if (legalEntityId !== undefined) params.legalEntityId = String(legalEntityId);
 
-      const data = await client.get("/v1/timesheet-status/weekly", params);
+      const data = await getAllPages(client, "/v1/timesheet-status/weekly", params);
       return {
         content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }],
       };

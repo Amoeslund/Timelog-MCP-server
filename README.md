@@ -100,6 +100,7 @@ In hosts that support [MCP Apps](https://modelcontextprotocol.io/extensions/apps
 - **Delete** – click a row's 🗑, then *Delete?* to confirm (it disarms after 3 s). Saved via `delete_time_registration` (uses the GUID if the API returns one, else the numeric `TimeRegistrationID`).
 - **Add registration** – click *+ Add registration*, search for a task, enter hours (and an optional comment), then *Add*. Saved via `create_time_registration` on the day shown.
 - **‹ / ›** – jump to the previous / next day. **↻** refreshes.
+- **Closed weeks are read-only** – when the week's timesheet is submitted or approved (or the day itself is submitted), the widget shows 🔒 and disables editing, deleting and adding. `create_time_registration`, `create_absence_registration` and `update_time_registration` (when given a `Date`) also refuse to write to such weeks.
 
 Hosts without MCP Apps support just get the normal text result.
 

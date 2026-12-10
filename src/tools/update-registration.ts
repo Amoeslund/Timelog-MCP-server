@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { assertWeekOpen } from "../week-lock.js";
 import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
 
 function dateOf(data: unknown): string | undefined {
@@ -26,6 +27,7 @@ export function registerUpdateTimeRegistration(server: McpServer, client: Timelo
       }),
     },
     async ({ TimeRegistrationID, TaskID, Date: date, Hours, Comment, JiraId, Billable }) => {
+      if (date !== undefined) await assertWeekOpen(client, date);
       const body: Record<string, unknown> = {
         TimeRegistrationID,
         TaskID,

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { TimelogClient } from "../client.js";
+import { assertWeekOpen } from "../week-lock.js";
 import { DAY_HOURS_TOOL_META, tryFetchDayOverview } from "./day-overview.js";
 
 export function registerCreateAbsenceRegistration(server: McpServer, client: TimelogClient) {
@@ -18,6 +19,7 @@ export function registerCreateAbsenceRegistration(server: McpServer, client: Tim
       }),
     },
     async ({ AbsenceCodeID, Date: date, Hours, Comment }) => {
+      await assertWeekOpen(client, date);
       const body: Record<string, unknown> = {
         AbsenceID: AbsenceCodeID,
         Date: `${date}T00:00:00`,
