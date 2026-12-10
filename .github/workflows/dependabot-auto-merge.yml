@@ -1,39 +1,65 @@
 name: Dependabot auto-merge
 
-on: pull_request
+# Runs after CI finishes on a Dependabot PR and merges it if CI passed and the
+# update is not a major version bump. Merging here (instead of GitHub's
+# auto-merge) guarantees CI has passed, because main has no required checks.
+#
+# A merge made with GITHUB_TOKEN does not trigger the Publish workflow's push
+# event, so npm updates dispatch Publish explicitly to cut a patch release.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
+
+concurrency:
+  group: dependabot-auto-merge
+  cancel-in-progress: false
 
 jobs:
-  auto-merge:
+  merge:
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
     steps:
-      - name: Fetch Dependabot metadata
-        id: meta
-        uses: dependabot/fetch-metadata@v3
-
-      - name: Decide if PR is safe to auto-merge
-        id: safe
-        env:
-          UPDATED_JSON: ${{ steps.meta.outputs.updated-dependencies-json }}
+      - name: Merge if safe
         run: |
           set -euo pipefail
-          COUNT=$(jq 'length' <<< "$UPDATED_JSON")
-          HAS_MAJOR=$(jq 'any(.updateType == "version-update:semver-major")' <<< "$UPDATED_JSON")
-          if [ "$COUNT" -gt 0 ] && [ "$HAS_MAJOR" = "false" ]; then
-            echo "safe=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "safe=false" >> "$GITHUB_OUTPUT"
+          PR=$(gh api "repos/$REPO/pulls?state=open&head=${REPO%%/*}:$HEAD_BRANCH" --jq '.[0]')
+          if [ -z "$PR" ] || [ "$PR" = "null" ]; then echo "No open PR for $HEAD_BRANCH"; exit 0; fi
+          NUMBER=$(jq -r .number <<< "$PR")
+          AUTHOR=$(jq -r .user.login <<< "$PR")
+          TITLE=$(jq -r .title <<< "$PR")
+          PR_SHA=$(jq -r .head.sha <<< "$PR")
+          echo "PR #$NUMBER by $AUTHOR: $TITLE"
+
+          if [ "$AUTHOR" != "dependabot[bot]" ]; then echo "Not a Dependabot PR"; exit 0; fi
+          if [ "$PR_SHA" != "$HEAD_SHA" ]; then echo "PR has newer commits than this CI run"; exit 0; fi
+
+          # "Bump x from 1.2.3 to 2.0.0": skip major updates (leading version number changes).
+          if [[ "$TITLE" =~ from\ v?([0-9]+)[^\ ]*\ to\ v?([0-9]+) ]]; then
+            if [ "${BASH_REMATCH[1]}" != "${BASH_REMATCH[2]}" ]; then
+              echo "Major update; leaving for a human"; exit 0
+            fi
+          elif [[ ! "$TITLE" =~ minor-and-patch\ group ]]; then
+            echo "Cannot tell the update type from the title; leaving for a human"; exit 0
           fi
 
-      - name: Approve and enable auto-merge
-        if: steps.safe.outputs.safe == 'true'
-        run: |
-          gh pr review --approve "$PR_URL"
-          gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          gh api -X PUT "repos/$REPO/pulls/$NUMBER/merge" -f merge_method=squash -f sha="$HEAD_SHA"
+          echo "Merged #$NUMBER"
+
+          if [[ "$HEAD_BRANCH" == dependabot/npm_and_yarn/* ]]; then
+            gh workflow run publish.yml --repo "$REPO" --ref main
+            echo "Dispatched Publish"
+          fi

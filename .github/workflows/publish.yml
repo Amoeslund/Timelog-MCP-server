@@ -3,6 +3,13 @@ name: Publish
 on:
   push:
     branches: [main]
+  # Dispatched by dependabot-auto-merge.yml after it merges an npm update
+  # (merges made with GITHUB_TOKEN don't trigger the push event).
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
 
 jobs:
   prepare:
