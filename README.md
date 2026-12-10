@@ -188,7 +188,7 @@ Add to your Claude Code `.mcp.json` or Claude Desktop config:
   "mcpServers": {
     "timelog": {
       "command": "npx",
-      "args": ["-y", "timelog-mcp@1.9.0"],
+      "args": ["-y", "timelog-mcp@1.10.0"],
       "env": {
         "TIMELOG_PAT": "<your-personal-access-token>",
         "TIMELOG_BASE_URL": "https://app[X].timelog.com/<your-account>/api"
